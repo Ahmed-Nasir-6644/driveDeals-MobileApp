@@ -1163,6 +1163,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#0a0a0f',
+    textAlign: 'center',
+    paddingRight: 2,
   },
   errorContainer: {
     marginHorizontal: 16,
@@ -1259,22 +1261,24 @@ const styles = StyleSheet.create({
   },
   actionButtons: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     marginTop: 12,
   },
   actionBtn: {
     flex: 1,
     backgroundColor: '#d4ff3a',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
   },
   actionBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0a0a0f',
+    textAlign: 'center',
+    paddingRight: 2,
   },
   deleteBtn: {
     backgroundColor: 'rgba(255, 51, 85, 0.2)',
@@ -1285,6 +1289,8 @@ const styles = StyleSheet.create({
     color: '#ff3355',
     fontSize: 12,
     fontWeight: '700',
+    textAlign: 'center',
+    paddingRight: 2,
   },
   // Modal styles
   modalOverlay: {

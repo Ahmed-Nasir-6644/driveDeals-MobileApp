@@ -5,7 +5,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
+  KeyboardEvent,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,6 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
 
@@ -36,6 +39,7 @@ export default function ChatScreen() {
   const router = useRouter();
   const { chatId } = useLocalSearchParams();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -44,6 +48,7 @@ export default function ChatScreen() {
   const [receiverData, setReceiverData] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const pollingIntervalRef = useRef<any>(null);
   const lastMessageCountRef = useRef(0);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -162,6 +167,34 @@ export default function ChatScreen() {
     }, 100);
   }, [messages]);
 
+  // Track keyboard frame for a hard guarantee that input stays visible.
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const onShow = (event: KeyboardEvent) => {
+      setKeyboardHeight(event.endCoordinates.height);
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 50);
+    };
+
+    const onHide = () => {
+      setKeyboardHeight(0);
+    };
+
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const keyboardOffset = Math.max(0, keyboardHeight - insets.bottom);
+  const composerOffset = keyboardOffset > 0 ? keyboardOffset + 30 : 0;
+
   // Send message
   const sendMessage = async () => {
     if (!userId || !receiverId || !input.trim()) return;
@@ -257,8 +290,8 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'android' ? 'height' : 'padding'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -284,8 +317,15 @@ export default function ChatScreen() {
       <ScrollView
         ref={scrollViewRef}
         style={styles.messageContainer}
-        contentContainerStyle={styles.messageContent}
+        contentContainerStyle={[
+          styles.messageContent,
+          {
+            paddingBottom: 24,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
       >
         {messages.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -340,7 +380,15 @@ export default function ChatScreen() {
       </ScrollView>
 
       {/* Input Area */}
-      <View style={styles.inputArea}>
+      <View
+        style={[
+          styles.inputArea,
+          {
+            paddingBottom: Math.max(insets.bottom, 10),
+            marginBottom: composerOffset,
+          },
+        ]}
+      >
         <TextInput
           style={styles.input}
           placeholder="Type a message..."
@@ -508,7 +556,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingTop: 12,
     gap: 8,
     borderTopWidth: 1,
     borderTopColor: '#222',
