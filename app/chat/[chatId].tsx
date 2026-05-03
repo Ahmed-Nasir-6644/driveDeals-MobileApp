@@ -1,19 +1,19 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
-  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useAuth } from '@/context/AuthContext';
 
 const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
 
@@ -215,6 +215,30 @@ export default function ChatScreen() {
     return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
+  const formatMessageDate = (dateString?: string): string => {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    const isSameDay = (left: Date, right: Date) =>
+      left.getFullYear() === right.getFullYear() &&
+      left.getMonth() === right.getMonth() &&
+      left.getDate() === right.getDate();
+
+    if (isSameDay(date, today)) return 'Today';
+    if (isSameDay(date, yesterday)) return 'Yesterday';
+
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
   const getInitials = (firstName: string, lastName: string): string => {
     return `${firstName[0]}${lastName[0]}`.toUpperCase();
   };
@@ -233,8 +257,8 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={80}
+      behavior={Platform.OS === 'android' ? 'height' : 'padding'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
     >
       {/* Header */}
       <View style={styles.header}>
@@ -269,25 +293,49 @@ export default function ChatScreen() {
             <Text style={styles.emptyText}>Start a conversation!</Text>
           </View>
         ) : (
-          messages.map((msg, idx) => (
-            <View
-              key={idx}
-              style={[
-                styles.messageWrapper,
-                msg.senderId === userId ? styles.sentWrapper : styles.receivedWrapper,
-              ]}
-            >
-              <View
-                style={[
-                  styles.message,
-                  msg.senderId === userId ? styles.sentMessage : styles.receivedMessage,
-                ]}
-              >
-                <Text style={styles.messageText}>{msg.text}</Text>
-              </View>
-              <Text style={styles.messageTime}>{formatMessageTime(msg.created_at)}</Text>
-            </View>
-          ))
+          messages.map((msg, idx) => {
+            const currentDate = msg.created_at ? new Date(msg.created_at) : null;
+            const previousDate = idx > 0 && messages[idx - 1].created_at ? new Date(messages[idx - 1].created_at as string) : null;
+            const showDateSeparator =
+              !!currentDate &&
+              (!previousDate ||
+                currentDate.getFullYear() !== previousDate.getFullYear() ||
+                currentDate.getMonth() !== previousDate.getMonth() ||
+                currentDate.getDate() !== previousDate.getDate());
+
+            return (
+              <React.Fragment key={msg.id ?? idx}>
+                {showDateSeparator && (
+                  <View style={styles.dateSeparator}>
+                    <Text style={styles.dateSeparatorText}>{formatMessageDate(msg.created_at)}</Text>
+                  </View>
+                )}
+                <View
+                  style={[
+                    styles.messageWrapper,
+                    msg.senderId === userId ? styles.sentWrapper : styles.receivedWrapper,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.message,
+                      msg.senderId === userId ? styles.sentMessage : styles.receivedMessage,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.messageText,
+                        msg.senderId === userId ? styles.sentMessageText : styles.receivedMessageText,
+                      ]}
+                    >
+                      {msg.text}
+                    </Text>
+                  </View>
+                  <Text style={styles.messageTime}>{formatMessageTime(msg.created_at)}</Text>
+                </View>
+              </React.Fragment>
+            );
+          })
         )}
       </ScrollView>
 
@@ -402,6 +450,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     flexDirection: 'column',
   },
+  dateSeparator: {
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#16171f',
+    borderWidth: 1,
+    borderColor: '#222',
+    marginBottom: 12,
+  },
+  dateSeparatorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#999',
+  },
   sentWrapper: {
     alignItems: 'flex-end',
   },
@@ -418,7 +481,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#d4ff3a',
   },
   receivedMessage: {
-    backgroundColor: '#16171f',
+    backgroundColor: '#1d202b',
+    color: '#cbd5e1',
     borderWidth: 1,
     borderColor: '#222',
   },

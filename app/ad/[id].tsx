@@ -1,26 +1,23 @@
-import React, { useEffect, useState, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Image,
-  TouchableOpacity,
-  FlatList,
-  SafeAreaView,
-  ActivityIndicator,
-  TextInput,
-  StatusBar,
-  Linking,
-  Share,
-  PanResponder,
-  Animated,
-  Alert,
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import axios from 'axios';
-import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
+import axios from 'axios';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    Image,
+    PanResponder,
+    SafeAreaView,
+    ScrollView,
+    Share,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
+} from 'react-native';
 
 interface Ad {
   id: number;
@@ -68,8 +65,11 @@ export default function AdDetailPage() {
   const [auctionEnded, setAuctionEnded] = useState(false);
   const [placingBid, setPlacingBid] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  const [userId, setUserId] = useState<number | null>(null);
   const panResponder = useRef<any>(null);
   const swipeThreshold = 50;
+  const currentUserId = userId ?? (user.userId ? Number(user.userId) : null);
+  const isOwner = Boolean(ad?.owner?.id && currentUserId && currentUserId === ad.owner.id);
 
   const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
 
@@ -139,6 +139,38 @@ export default function AdDetailPage() {
     }
   };
 
+  // Fetch logged-in user ID
+  useEffect(() => {
+    const fetchUserId = async () => {
+      try {
+        // If user ID is already in auth context, use it
+        if (user.userId) {
+          setUserId(Number(user.userId));
+          return;
+        }
+
+        // Otherwise, fetch from backend
+        if (!user.token || !user.email) {
+          return;
+        }
+
+        const res = await fetch(`${BACKEND_URL}/users/get-by-email?email=${user.email}`, {
+          headers: { Authorization: `Bearer ${user.token}` },
+        });
+        const userData = await res.json();
+        if (userData.id) {
+          setUserId(userData.id);
+        }
+      } catch (err) {
+        console.error('Error fetching user ID:', err);
+      }
+    };
+
+    if (user.token) {
+      fetchUserId();
+    }
+  }, [user.token, user.email, user.userId]);
+
   useEffect(() => {
     if (!ad) return;
 
@@ -171,7 +203,17 @@ export default function AdDetailPage() {
   const minBid = Math.max(highestBid, ad?.price ?? 0) + 0.1;
 
   const handlePlaceBid = async () => {
-    if (!newBid || auctionEnded) return;
+    if (!newBid || auctionEnded || isOwner) {
+      if (isOwner) {
+        Alert.alert('Bidding Not Allowed', 'Owners cannot place bids on their own ads.');
+      }
+      return;
+    }
+
+    if (!user.token) {
+      Alert.alert('Not Logged In', 'Please log in again before placing a bid.');
+      return;
+    }
 
     const bidAmount = parseFloat(newBid);
     if (isNaN(bidAmount) || bidAmount < minBid) {
@@ -181,17 +223,28 @@ export default function AdDetailPage() {
 
     setPlacingBid(true);
     try {
-      await axios.post(`${BACKEND_URL}/bids/create`, {
-        adId: Number(id),
-        token: 'guest-token',
-        amount: bidAmount,
-      });
+      await axios.post(
+        `${BACKEND_URL}/bids/create`,
+        {
+          adId: Number(id),
+          amount: bidAmount,
+          token: user.token,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+          },
+        }
+      );
 
       setNewBid('');
       fetchBids();
     } catch (err) {
       console.error('Error placing bid:', err);
-      alert('Failed to place bid');
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.message || err.response?.data?.error || 'Failed to place bid'
+        : 'Failed to place bid';
+      alert(message);
     } finally {
       setPlacingBid(false);
     }
@@ -209,7 +262,7 @@ export default function AdDetailPage() {
   };
 
   const handleChatWithSeller = () => {
-    if (!user || !user.userId) {
+    if (!userId) {
       Alert.alert('Not Logged In', 'Please log in to chat with the seller.');
       return;
     }
@@ -219,13 +272,13 @@ export default function AdDetailPage() {
       return;
     }
 
-    if (Number(user.userId) === ad.owner.id) {
+    if (userId === ad.owner.id) {
       Alert.alert('Cannot Chat', 'You cannot chat with yourself.');
       return;
     }
 
     // Generate chatId: min_id-max_id to ensure consistency
-    const buyerId = Number(user.userId);
+    const buyerId = userId;
     const sellerId = ad.owner.id;
     const chatId = `${Math.min(buyerId, sellerId)}-${Math.max(buyerId, sellerId)}`;
 
@@ -353,27 +406,36 @@ export default function AdDetailPage() {
 
           {/* Place Bid */}
           {!auctionEnded ? (
-            <View style={styles.placeBidContainer}>
-              <Text style={styles.placeBidTitle}>Place a New Bid</Text>
-              <Text style={styles.minBidText}>Minimum bid: PKR {minBid.toFixed(1)} lacs</Text>
-              <TextInput
-                placeholder="Enter your bid"
-                placeholderTextColor="#666"
-                value={newBid}
-                onChangeText={setNewBid}
-                keyboardType="decimal-pad"
-                style={styles.bidInput}
-              />
-              <TouchableOpacity
-                style={[styles.placeBidButton, placingBid && styles.placeBidButtonDisabled]}
-                onPress={handlePlaceBid}
-                disabled={placingBid}
-              >
-                <Text style={styles.placeBidButtonText}>
-                  {placingBid ? 'Placing Bid...' : 'Place Bid'}
+            isOwner ? (
+              <View style={styles.placeBidContainer}>
+                <Text style={styles.placeBidTitle}>Bidding Unavailable</Text>
+                <Text style={styles.ownerBidNotice}>
+                  You posted this ad, so you cannot place bids on it.
                 </Text>
-              </TouchableOpacity>
-            </View>
+              </View>
+            ) : (
+              <View style={styles.placeBidContainer}>
+                <Text style={styles.placeBidTitle}>Place a New Bid</Text>
+                <Text style={styles.minBidText}>Minimum bid: PKR {minBid.toFixed(1)} lacs</Text>
+                <TextInput
+                  placeholder="Enter your bid"
+                  placeholderTextColor="#666"
+                  value={newBid}
+                  onChangeText={setNewBid}
+                  keyboardType="decimal-pad"
+                  style={styles.bidInput}
+                />
+                <TouchableOpacity
+                  style={[styles.placeBidButton, placingBid && styles.placeBidButtonDisabled]}
+                  onPress={handlePlaceBid}
+                  disabled={placingBid}
+                >
+                  <Text style={styles.placeBidButtonText}>
+                    {placingBid ? 'Placing Bid...' : 'Place Bid'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )
           ) : (
             <View style={styles.auctionEndedContainer}>
               <Text style={styles.auctionEndedText}>🎉 Auction Ended 🎉</Text>
@@ -434,7 +496,7 @@ export default function AdDetailPage() {
             <Ionicons name="share-social" size={20} color="#0a0a0f" />
             <Text style={styles.shareButtonText}>Share This Ad</Text>
           </TouchableOpacity>
-          {user && user.userId && ad?.owner?.id && Number(user.userId) !== ad.owner.id && (
+          {userId && ad?.owner?.id && userId !== ad.owner.id && (
             <TouchableOpacity style={styles.chatButton} onPress={handleChatWithSeller}>
               <Ionicons name="chatbubble" size={20} color="#0a0a0f" />
               <Text style={styles.chatButtonText}>Chat with Seller</Text>
@@ -683,6 +745,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#fff',
     marginBottom: 8,
+  },
+  ownerBidNotice: {
+    color: '#aaa',
+    fontSize: 12,
+    lineHeight: 18,
   },
   minBidText: {
     color: '#888',

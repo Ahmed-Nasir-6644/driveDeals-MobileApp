@@ -1,21 +1,21 @@
-import React, { useState, useCallback } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
+import axios from 'axios';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import axios from 'axios';
-import { useAuth } from '@/context/AuthContext';
 
 const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
 
@@ -132,7 +132,7 @@ const ForgotPasswordModal = ({ isOpen, onClose }: ForgotPasswordModalProps) => {
             {step === 'email' ? (
               <>
                 <Text style={styles.stepInfo}>Enter your email address to receive an OTP</Text>
-                
+
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Email</Text>
                   <TextInput
@@ -260,7 +260,7 @@ export default function Login() {
     try {
       setLoading(true);
       console.log('Attempting login with:', { email: email.trim() });
-      
+
       const res = await axios.post(`${BACKEND_URL}/auth/login-step1`, {
         email: email.trim(),
         password,
@@ -279,7 +279,7 @@ export default function Login() {
 
   const handleOtpStep = async () => {
     const otpTrimmed = otp.trim();
-    
+
     if (!otpTrimmed) {
       Alert.alert('Error', 'Please enter OTP');
       return;
@@ -303,7 +303,7 @@ export default function Login() {
       });
 
       console.log('OTP verification successful, response data:', res.data);
-      
+
       // Check if accessToken exists
       if (!res.data.accessToken) {
         console.log('ERROR: accessToken missing from response');
@@ -593,12 +593,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   backBtn: {
-    flex: 1,
     backgroundColor: 'rgba(22, 23, 31, 0.6)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 12,
+    borderRadius: 999,
     paddingVertical: 12,
+    paddingHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

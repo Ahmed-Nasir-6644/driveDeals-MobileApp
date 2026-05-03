@@ -1,22 +1,21 @@
+import { useAuth } from '@/context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Image,
-  TouchableOpacity,
   ActivityIndicator,
-  Modal,
-  TextInput,
   Alert,
-  FlatList,
   Dimensions,
+  Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAuth } from '@/context/AuthContext';
-import * as ImagePicker from 'expo-image-picker';
 
 const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
 const { width } = Dimensions.get('window');
@@ -49,7 +48,7 @@ interface Ad {
 }
 
 const FuelTypes = ['Petrol', 'Diesel', 'Hybrid', 'Electric'];
-const BodyTypes = ['Sedan', 'SUV', 'Crossover', 'Hatchback', 'Van', 'Mini Van', 'Coupe'];
+const BodyTypes = ['Sedan', 'SUV', 'Crossover', 'Hatchback', 'Van', 'Mini Van', 'Coupe', 'Car'];
 const RegisteredIn = ['Lahore', 'Punjab', 'Sindh', 'Islamabad', 'KPK', 'Balochistan', 'Un-registered'];
 const Transmission = ['Manual', 'Automatic'];
 const FeatureOptions = [
@@ -63,6 +62,16 @@ const FeatureOptions = [
   'Navigation System',
   'Power Locks',
   'Power Mirrors',
+  'Power Steering',
+  'Power Windows',
+  'Climate Control',
+  'Cruise Control',
+  'Front Camera',
+  'Speakers',
+  'Steering Switches',
+  'Sun Roof',
+  'Moon Roof',
+  'CoolBox',
 ];
 
 export default function MyAdsPage() {
@@ -95,7 +104,7 @@ export default function MyAdsPage() {
     color: '',
     engine_capacity: 0,
     fuel_type: FuelTypes[0],
-    transmission: '',
+    transmission: Transmission[0],
     mileage: 0,
     body_type: BodyTypes[0],
     features: [] as string[],
@@ -228,9 +237,10 @@ export default function MyAdsPage() {
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
+        allowsMultipleSelection: true,
         selectionLimit: 7,
         aspect: [4, 3],
-        quality: 0.7,
+        quality: 0.45,
       });
 
       if (!result.canceled && result.assets.length > 0) {
@@ -274,13 +284,32 @@ export default function MyAdsPage() {
   };
 
   const handleCreateAd = async () => {
-    if (!newAd.make || !newAd.model || !newAd.color || !newAd.price || !newAd.location || !newAd.description) {
+    if (
+      !newAd.make ||
+      !newAd.model ||
+      !newAd.color ||
+      !newAd.variant ||
+      !newAd.engine_capacity ||
+      !newAd.fuel_type ||
+      !newAd.transmission ||
+      !newAd.mileage ||
+      !newAd.body_type ||
+      !newAd.location ||
+      !newAd.registered_in ||
+      !newAd.price ||
+      !newAd.description
+    ) {
       Alert.alert('Error', 'Please fill in all required fields');
       return;
     }
 
     if (newAd.files.length === 0) {
       Alert.alert('Error', 'Please upload at least one image');
+      return;
+    }
+
+    if (newAd.features.length === 0) {
+      Alert.alert('Error', 'Please select at least one feature');
       return;
     }
 
@@ -344,6 +373,10 @@ export default function MyAdsPage() {
       if (!response.ok) {
         const errorData = await response.text();
         console.error('Error response:', errorData);
+        if (response.status === 503) {
+          throw new Error('The ad service is temporarily unavailable. Please try again in a few minutes.');
+        }
+
         throw new Error(`Create ad failed: ${response.status} - ${errorData}`);
       }
 
@@ -378,7 +411,7 @@ export default function MyAdsPage() {
       color: '',
       engine_capacity: 0,
       fuel_type: FuelTypes[0],
-      transmission: '',
+        transmission: Transmission[0],
       mileage: 0,
       body_type: BodyTypes[0],
       features: [],
@@ -611,7 +644,11 @@ export default function MyAdsPage() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.createModalContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.createModalContent}
+            contentContainerStyle={styles.createModalScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Step 1 */}
             {currentStep === 1 && (
               <>
@@ -763,48 +800,47 @@ export default function MyAdsPage() {
                   </ScrollView>
                 </View>
 
-                <View style={styles.formRow}>
-                  <View style={styles.formRowItem}>
-                    <Text style={styles.formLabel}>Mileage (km)</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="e.g., 50000"
-                      placeholderTextColor="#555"
-                      keyboardType="number-pad"
-                      value={String(newAd.mileage)}
-                      onChangeText={(text) =>
-                        setNewAd({ ...newAd, mileage: parseInt(text) || 0 })
-                      }
-                    />
-                  </View>
-                  <View style={styles.formRowItem}>
-                    <Text style={styles.formLabel}>Body Type</Text>
-                    <ScrollView
-                      horizontal
-                      style={styles.selectOptions}
-                      showsHorizontalScrollIndicator={false}
-                    >
-                      {BodyTypes.slice(0, 3).map((bt) => (
-                        <TouchableOpacity
-                          key={bt}
+                <View style={styles.formGroup}>
+                  <Text style={styles.formLabel}>Mileage (km)</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g., 50000"
+                    placeholderTextColor="#555"
+                    keyboardType="number-pad"
+                    value={String(newAd.mileage)}
+                    onChangeText={(text) =>
+                      setNewAd({ ...newAd, mileage: parseInt(text) || 0 })
+                    }
+                  />
+                </View>
+
+                <View style={styles.formGroup}>
+                  <Text style={styles.formLabel}>Body Type</Text>
+                  <ScrollView
+                    horizontal
+                    style={styles.selectOptions}
+                    showsHorizontalScrollIndicator={false}
+                  >
+                    {BodyTypes.map((bt) => (
+                      <TouchableOpacity
+                        key={bt}
+                        style={[
+                          styles.selectOption,
+                          newAd.body_type === bt && styles.selectOptionActive,
+                        ]}
+                        onPress={() => setNewAd({ ...newAd, body_type: bt })}
+                      >
+                        <Text
                           style={[
-                            styles.selectOption,
-                            newAd.body_type === bt && styles.selectOptionActive,
+                            styles.selectOptionText,
+                            newAd.body_type === bt && styles.selectOptionTextActive,
                           ]}
-                          onPress={() => setNewAd({ ...newAd, body_type: bt })}
                         >
-                          <Text
-                            style={[
-                              styles.selectOptionText,
-                              newAd.body_type === bt && styles.selectOptionTextActive,
-                            ]}
-                          >
-                            {bt}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
+                          {bt}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 </View>
               </>
             )}
@@ -1350,25 +1386,25 @@ const styles = StyleSheet.create({
   },
   createModalHeader: {
     backgroundColor: '#1D3D47',
-    paddingHorizontal: 20,
-    paddingVertical: 20,
-    paddingTop: 32,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingTop: 24,
   },
   createModalTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '900',
     color: '#fff',
-    marginBottom: 20,
+    marginBottom: 12,
   },
   // Progress indicator
   progressContainer: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   stepsIndicator: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   step: {
     width: 40,
@@ -1411,7 +1447,10 @@ const styles = StyleSheet.create({
   },
   createModalContent: {
     flex: 1,
-    padding: 24,
+    padding: 16,
+  },
+  createModalScrollContent: {
+    paddingBottom: 120,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -1431,17 +1470,17 @@ const styles = StyleSheet.create({
   sectionDescription: {
     fontSize: 13,
     color: '#888',
-    marginBottom: 20,
+    marginBottom: 16,
     fontWeight: '500',
   },
   formGroup: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   formLabel: {
     fontSize: 13,
     fontWeight: '700',
     color: '#d4ff3a',
-    marginBottom: 8,
+    marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1451,58 +1490,58 @@ const styles = StyleSheet.create({
     borderColor: '#222',
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
     color: '#fff',
     fontSize: 14,
     fontWeight: '500',
   },
   textarea: {
-    height: 140,
+    height: 120,
     textAlignVertical: 'top',
     paddingVertical: 14,
   },
   charCount: {
     fontSize: 12,
     color: '#666',
-    marginTop: 8,
+    marginTop: 6,
     fontWeight: '600',
   },
   formRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   formRowItem: {
     flex: 1,
   },
   selectContainer: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   selectLabel: {
     fontSize: 13,
     fontWeight: '700',
     color: '#d4ff3a',
-    marginBottom: 10,
+    marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   selectOptions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   selectOption: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     backgroundColor: '#16171f',
     borderWidth: 2,
     borderColor: '#222',
-    borderRadius: 10,
+    borderRadius: 8,
   },
   selectOptionActive: {
     backgroundColor: '#d4ff3a',
     borderColor: '#d4ff3a',
   },
   selectOptionText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#888',
     fontWeight: '700',
   },
@@ -1619,10 +1658,10 @@ const styles = StyleSheet.create({
   summaryCard: {
     backgroundColor: '#1D3D47',
     borderRadius: 12,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#2d5a6a',
-    marginTop: 20,
+    marginTop: 16,
   },
   summaryCardTitle: {
     fontSize: 14,
@@ -1651,8 +1690,8 @@ const styles = StyleSheet.create({
   createModalFooter: {
     flexDirection: 'row',
     gap: 12,
-    padding: 20,
-    paddingBottom: 32,
+    padding: 16,
+    paddingBottom: 24,
     borderTopWidth: 1,
     borderTopColor: '#222',
   },
