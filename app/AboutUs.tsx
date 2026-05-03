@@ -1,15 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  SafeAreaView,
   Linking,
+  SafeAreaView,
+  ScrollView,
   StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 export default function AboutUs() {
   const openLink = (url: string) => {
@@ -27,11 +27,11 @@ export default function AboutUs() {
       color: '#ff6b6b',
     },
     {
-      name: 'Hamza',
+      name: 'Hamza Afzal',
       role: 'Full Stack Developer',
-      initials: 'HB',
-      email: 'hamzabukhari2004@gmail.com',
-      instagram: 'https://www.instagram.com/hamzabukhari?igsh=MXB6ZGt2N2hieHhmaQ==',
+      initials: 'HA',
+      email: 'hamzacreed98@gmail.com',
+      instagram: 'https://www.instagram.com/hamzaafzal781/',
       linkedin: 'https://linkedin.com/',
       color: '#4facfe',
     },
