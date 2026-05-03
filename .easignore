@@ -1,0 +1,61 @@
+# Critical: Dependencies that will be reinstalled
+node_modules
+.npm
+npm-debug.log
+yarn-error.log
+.pnp
+.pnp.js
+
+# Build artifacts and cache
+dist
+build
+.expo
+.expo-shared
+.next
+out
+.cache
+
+# Git
+.git
+.gitignore
+
+# Environment files
+.env.local
+.env.*.local
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+*.sublime-workspace
+*.sublime-project
+
+# OS
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Testing
+coverage
+.nyc_output
+
+# Logs and temp
+logs
+*.log
+tmp
+temp
+*.tmp
+
+# Package locks
+package-lock.json
+yarn.lock
+
+# Backend folder (not needed for mobile)
+backend
+
+# Misc
+*.bak
+.easignore
