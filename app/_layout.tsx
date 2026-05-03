@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
+import { Redirect, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
 import Header from '@/components/Header';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
@@ -18,21 +19,49 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <View style={{ flex: 1, backgroundColor: '#0a0a0f' }}>
-          <Header />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-            <Stack.Screen name="login" options={{ headerShown: false }} />
-            <Stack.Screen name="signup" options={{ headerShown: false }} />
-            <Stack.Screen name="profile" options={{ headerShown: false }} />
-            <Stack.Screen name="MyAds" options={{ headerShown: false }} />
-            <Stack.Screen name="chat" options={{ headerShown: false }} />
-            <Stack.Screen name="chat/[chatId]" options={{ headerShown: false }} />
-          </Stack>
-        </View>
+        <AuthGate>
+          <View style={{ flex: 1, backgroundColor: '#0a0a0f' }}>
+            <Header />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+              <Stack.Screen name="signup" options={{ headerShown: false }} />
+              <Stack.Screen name="profile" options={{ headerShown: false }} />
+              <Stack.Screen name="MyAds" options={{ headerShown: false }} />
+              <Stack.Screen name="chat" options={{ headerShown: false }} />
+              <Stack.Screen name="chat/[chatId]" options={{ headerShown: false }} />
+            </Stack>
+          </View>
+        </AuthGate>
         <StatusBar style="auto" />
       </ThemeProvider>
     </AuthProvider>
   );
+}
+
+function AuthGate({ children }: { children: ReactNode }) {
+  const { isLoggedIn, isLoading } = useAuth();
+  const segments = useSegments();
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0a0a0f' }}>
+        <ActivityIndicator color="#d4ff3a" size="large" />
+      </View>
+    );
+  }
+
+  const currentRoute = segments[0];
+  const isAuthRoute = currentRoute === 'login' || currentRoute === 'signup';
+
+  if (!isLoggedIn && !isAuthRoute) {
+    return <Redirect href="/login" />;
+  }
+
+  if (isLoggedIn && isAuthRoute) {
+    return <Redirect href="/(tabs)" />;
+  }
+
+  return children;
 }
