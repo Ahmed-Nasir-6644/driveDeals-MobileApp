@@ -91,7 +91,7 @@ export default function HomePage() {
         
         <Text style={styles.title}>
           Drive Your <Text style={styles.neonText}>Dream</Text>.{'\n'}
-          Sell with <Text style={styles.neonText}>Confidence</Text>.
+          Sell Your <Text style={styles.neonText}>Car</Text> with <Text style={styles.neonText}>Confidence</Text>.
         </Text>
         
         <Text style={styles.subtitle}>

@@ -319,7 +319,10 @@ export default function AdDetailPage() {
 
         {/* Image Slider */}
         {ad.images && ad.images.length > 0 && (
-          <View style={styles.imageSection} {...panResponder.current?.panHandlers}>
+          <View
+            style={styles.imageSection}
+            {...(panResponder.current ? panResponder.current.panHandlers : {})}
+          >
             <Image
               source={{ uri: ad.images[imageIndex] }}
               style={styles.mainImage}
@@ -605,7 +608,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    pointerEvents: 'box-none',
   },
   swipeArrowLeft: {
     padding: 12,

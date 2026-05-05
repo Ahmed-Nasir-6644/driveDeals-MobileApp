@@ -1,5 +1,6 @@
 import { useAuth } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -115,6 +116,7 @@ export default function MyAdsPage() {
     description: '',
     files: [] as any[],
   });
+  const [priceInput, setPriceInput] = useState('');
 
   // Fetch ads on mount
   useEffect(() => {
@@ -249,12 +251,30 @@ export default function MyAdsPage() {
           return;
         }
 
-        const previews = result.assets.map((asset) => asset.uri);
-        const files = result.assets.map((asset) => ({
-          uri: asset.uri,
-          type: asset.type || 'image/jpeg',
-          name: asset.fileName || `image-${Date.now()}.jpg`,
-        }));
+        const compressedAssets = await Promise.all(
+          result.assets.map(async (asset, index) => {
+            const compressed = await ImageManipulator.manipulateAsync(
+              asset.uri,
+              [{ resize: { width: 1280 } }],
+              {
+                compress: 0.6,
+                format: ImageManipulator.SaveFormat.JPEG,
+              }
+            );
+
+            return {
+              previewUri: compressed.uri,
+              file: {
+                uri: compressed.uri,
+                type: 'image/jpeg',
+                name: asset.fileName || `image-${Date.now()}-${index}.jpg`,
+              },
+            };
+          })
+        );
+
+        const previews = compressedAssets.map((item) => item.previewUri);
+        const files = compressedAssets.map((item) => item.file);
 
         setImagePreviews(previews);
         setNewAd((prev) => ({ ...prev, files }));
@@ -283,7 +303,7 @@ export default function MyAdsPage() {
     return mimeTypes[ext] || 'image/jpeg';
   };
 
-  const handleCreateAd = async () => {
+  const executeCreateAd = async (attempts = 0) => {
     if (
       !newAd.make ||
       !newAd.model ||
@@ -354,14 +374,14 @@ export default function MyAdsPage() {
       });
 
       console.log('Sending to:', `${BACKEND_URL}/ads/post-ad`);
-      console.log('Auth header:', `Bearer ${user.token ? '***' : 'NO_TOKEN'}`);
+
+      const headers: any = {};
+      if (user?.token) headers.Authorization = `Bearer ${user.token}`;
 
       const response = await fetch(`${BACKEND_URL}/ads/post-ad`, {
         method: 'POST',
         body: formData,
-        headers: {
-          Authorization: `Bearer ${user.token}`,
-        },
+        headers,
         signal: controller.signal,
       });
 
@@ -372,12 +392,24 @@ export default function MyAdsPage() {
 
       if (!response.ok) {
         const errorData = await response.text();
-        console.error('Error response:', errorData);
+        console.log('Create ad non-OK response:', errorData);
+
+        // Handle service unavailable with retries
         if (response.status === 503) {
-          throw new Error('The ad service is temporarily unavailable. Please try again in a few minutes.');
+          const maxAttempts = 2;
+          if (attempts < maxAttempts) {
+            const backoffMs = 2000 * (attempts + 1);
+            console.warn(`Service unavailable, retrying in ${backoffMs}ms (attempt ${attempts + 1})`);
+            await new Promise((res) => setTimeout(res, backoffMs));
+            return executeCreateAd(attempts + 1);
+          }
+
+          Alert.alert('Service Unavailable', 'The ad service is temporarily unavailable. Please try again later.');
+          return;
         }
 
-        throw new Error(`Create ad failed: ${response.status} - ${errorData}`);
+        Alert.alert('Error', `Create ad failed: ${response.status}`);
+        return;
       }
 
       const createdAd = await response.json();
@@ -387,20 +419,29 @@ export default function MyAdsPage() {
       resetForm();
       Alert.alert('Success', 'Ad created successfully');
     } catch (err) {
-      console.error('Full error:', err);
-      let errorMessage = 'Failed to create ad';
-      
-      if (err instanceof Error) {
-        errorMessage = err.message;
-        if (err.name === 'AbortError') {
-          errorMessage = 'Request timeout. Please check your internet connection and try again.';
-        }
+      const errorMessage = err instanceof Error ? err.message : 'Failed to create ad';
+
+      if (errorMessage.includes('temporarily unavailable') || errorMessage.includes('SERVICE_UNAVAILABLE')) {
+        Alert.alert(
+          'Service Unavailable',
+          'The ad service is temporarily unavailable right now. Please try again later.'
+        );
+        return;
       }
-      
+
+      if (err instanceof Error && err.name === 'AbortError') {
+        Alert.alert('Error', 'Request timeout. Please check your internet connection and try again.');
+        return;
+      }
+
       Alert.alert('Error', errorMessage);
     } finally {
       setCreateLoading(false);
     }
+  };
+
+  const handleCreateAd = () => {
+    void executeCreateAd();
   };
 
   const resetForm = () => {
@@ -422,6 +463,7 @@ export default function MyAdsPage() {
       description: '',
       files: [],
     });
+    setPriceInput('');
     setImagePreviews([]);
     setCurrentStep(1);
   };
@@ -905,10 +947,21 @@ export default function MyAdsPage() {
                       placeholder="e.g., 25.50"
                       placeholderTextColor="#555"
                       keyboardType="decimal-pad"
-                      value={String(newAd.price === 0 ? '' : newAd.price)}
-                      onChangeText={(text) =>
-                        setNewAd({ ...newAd, price: parseFloat(text) || 0 })
-                      }
+                      value={priceInput}
+                      onChangeText={(text) => {
+                        // normalize comma to dot and remove invalid characters except one dot
+                        let normalized = text.replace(/,/g, '.');
+                        // keep only digits and dots
+                        normalized = normalized.replace(/[^0-9.]/g, '');
+                        // collapse multiple dots to single
+                        const parts = normalized.split('.');
+                        if (parts.length > 2) {
+                          normalized = parts[0] + '.' + parts.slice(1).join('');
+                        }
+                        setPriceInput(normalized);
+                        const parsed = parseFloat(normalized);
+                        setNewAd({ ...newAd, price: isNaN(parsed) ? 0 : parsed });
+                      }}
                     />
                     <Text style={styles.priceSuffix}>Lac</Text>
                   </View>
@@ -1084,7 +1137,7 @@ export default function MyAdsPage() {
             ) : (
               <TouchableOpacity
                 style={[styles.submitBtn, createLoading && styles.disabledBtn]}
-                onPress={handleCreateAd}
+                onPress={() => handleCreateAd()}
                 disabled={createLoading}
               >
                 <Ionicons

@@ -29,6 +29,7 @@ export default function RootLayout() {
               <Stack.Screen name="signup" options={{ headerShown: false }} />
               <Stack.Screen name="profile" options={{ headerShown: false }} />
               <Stack.Screen name="MyAds" options={{ headerShown: false }} />
+              <Stack.Screen name="admin-panel" options={{ headerShown: false }} />
               <Stack.Screen name="chat" options={{ headerShown: false }} />
               <Stack.Screen name="chat/[chatId]" options={{ headerShown: false }} />
             </Stack>
@@ -41,7 +42,7 @@ export default function RootLayout() {
 }
 
 function AuthGate({ children }: { children: ReactNode }) {
-  const { isLoggedIn, isLoading } = useAuth();
+  const { isLoggedIn, isAdmin, isLoading } = useAuth();
   const segments = useSegments();
 
   if (isLoading) {
@@ -54,12 +55,35 @@ function AuthGate({ children }: { children: ReactNode }) {
 
   const currentRoute = segments[0];
   const isAuthRoute = currentRoute === 'login' || currentRoute === 'signup';
+  const isAdminRoute = currentRoute === 'admin-panel';
+  
+  // Public routes (accessible without login)
+  const isPublicRoute =
+    currentRoute === '(tabs)' ||
+    currentRoute === 'AboutUs' ||
+    currentRoute === 'BrowseCars' ||
+    currentRoute === 'ad';
+  
+  // Protected routes (require login)
+  const isProtectedRoute = currentRoute === 'profile' || currentRoute === 'MyAds' || currentRoute === 'chat' || currentRoute === 'myBids' || currentRoute === 'post-ad';
 
-  if (!isLoggedIn && !isAuthRoute) {
+  // If not logged in and on a protected route, redirect to login
+  if (!isLoggedIn && isProtectedRoute) {
     return <Redirect href="/login" />;
   }
 
+  // If logged in and on auth routes, redirect to appropriate home
   if (isLoggedIn && isAuthRoute) {
+    return isAdmin ? <Redirect href="/admin-panel" /> : <Redirect href="/(tabs)" />;
+  }
+
+  // If admin is logged in but trying to access user routes, redirect to admin panel
+  if (isLoggedIn && isAdmin && !isAdminRoute && !isAuthRoute && !isPublicRoute) {
+    return <Redirect href="/admin-panel" />;
+  }
+
+  // If non-admin is logged in and trying to access admin routes, redirect to home
+  if (isLoggedIn && !isAdmin && isAdminRoute) {
     return <Redirect href="/(tabs)" />;
   }
 

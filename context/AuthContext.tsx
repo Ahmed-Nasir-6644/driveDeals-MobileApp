@@ -1,14 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 
 interface AuthContextType {
   isLoggedIn: boolean;
+  isAdmin: boolean;
   user: {
     email: string | null;
     userId: string | null;
     token: string | null;
+    isAdmin: boolean;
   };
-  login: (token: string, email: string, userId?: string) => Promise<void>;
+  login: (token: string, email: string, userId?: string, isAdmin?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   isLoading: boolean;
 }
@@ -21,10 +23,12 @@ const LOGIN_TIMESTAMP_KEY = 'loginTimestamp';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [user, setUser] = useState({
     email: null as string | null,
     userId: null as string | null,
     token: null as string | null,
+    isAdmin: false,
   });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -39,6 +43,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const email = await AsyncStorage.getItem('userEmail');
         const userId = await AsyncStorage.getItem('userId');
         const loginTimestampStr = await AsyncStorage.getItem(LOGIN_TIMESTAMP_KEY);
+        const isAdminStr = await AsyncStorage.getItem('isAdmin');
 
         if (token && email) {
           // Check if session has expired (7 days)
@@ -54,7 +59,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               await AsyncStorage.removeItem('userEmail');
               await AsyncStorage.removeItem('userId');
               await AsyncStorage.removeItem(LOGIN_TIMESTAMP_KEY);
+              await AsyncStorage.removeItem('isAdmin');
               setIsLoggedIn(false);
+              setIsAdmin(false);
               setIsLoading(false);
               return;
             } else {
@@ -63,20 +70,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
           }
 
-          console.log('Found existing session, restoring...');
+          const isAdminValue = isAdminStr === 'true';
+          console.log('Found existing session, restoring...', { email, isAdmin: isAdminValue });
           setUser({
             token,
             email,
             userId: userId || null,
+            isAdmin: isAdminValue,
           });
           setIsLoggedIn(true);
+          setIsAdmin(isAdminValue);
         } else {
           console.log('No existing session found');
           setIsLoggedIn(false);
+          setIsAdmin(false);
         }
       } catch (error) {
         console.log('Error checking auth status:', error);
         setIsLoggedIn(false);
+        setIsAdmin(false);
       } finally {
         setIsLoading(false);
       }
@@ -85,25 +97,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     checkAuthStatus();
   }, []);
 
-  const login = async (token: string, email: string, userId?: string) => {
+  const login = async (token: string, email: string, userId?: string, isAdmin?: boolean) => {
     try {
-      console.log('Auth Context: Logging in user:', email);
+      console.log('Auth Context: Logging in user:', { email, isAdmin: isAdmin || false });
 
       const now = Date.now();
       const loginTimestamp = now.toString();
+      const isAdminValue = isAdmin || false;
 
       // Store in memory immediately
       setUser({
         token,
         email,
         userId: userId || null,
+        isAdmin: isAdminValue,
       });
       setIsLoggedIn(true);
+      setIsAdmin(isAdminValue);
 
       // Try to persist to AsyncStorage (non-blocking)
       try {
         await AsyncStorage.setItem('token', token);
         await AsyncStorage.setItem('userEmail', email);
+        await AsyncStorage.setItem('isAdmin', isAdminValue.toString());
         if (userId) {
           await AsyncStorage.setItem('userId', userId);
         }
@@ -129,8 +145,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         token: null,
         email: null,
         userId: null,
+        isAdmin: false,
       });
       setIsLoggedIn(false);
+      setIsAdmin(false);
 
       // Try to clear from AsyncStorage (non-blocking)
       try {
@@ -138,6 +156,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await AsyncStorage.removeItem('userEmail');
         await AsyncStorage.removeItem('userId');
         await AsyncStorage.removeItem(LOGIN_TIMESTAMP_KEY);
+        await AsyncStorage.removeItem('isAdmin');
         console.log('Auth data cleared from AsyncStorage');
       } catch (storageError) {
         console.log('Warning: Could not clear AsyncStorage', storageError);
@@ -150,6 +169,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const value: AuthContextType = {
     isLoggedIn,
+    isAdmin,
     user,
     login,
     logout,

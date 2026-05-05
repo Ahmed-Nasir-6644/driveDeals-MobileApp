@@ -4,17 +4,17 @@ import axios from 'axios';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 
 const BACKEND_URL = 'https://drive-deals-backend.vercel.app';
@@ -259,7 +259,33 @@ export default function Login() {
 
     try {
       setLoading(true);
-      console.log('Attempting login with:', { email: email.trim() });
+      
+      // Check for admin credentials
+      if (email.trim().toLowerCase() === 'admin' && password === 'admin') {
+        console.log('Admin login detected, bypassing OTP...');
+        
+        // Direct admin login - no OTP needed
+        try {
+          // Generate a dummy token for admin (client-side only)
+          const adminToken = `admin_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+          
+          await login(adminToken, 'admin', 'admin-user', true);
+          console.log('Admin login successful');
+
+          // Add a small delay before navigation
+          setTimeout(() => {
+            console.log('Navigating to admin panel...');
+            router.replace('/admin-panel' as any);
+          }, 500);
+        } catch (authError: any) {
+          console.log('Admin Auth Context error:', authError);
+          Alert.alert('Error', 'Failed to login as admin. Please try again.');
+        }
+        return;
+      }
+
+      // Regular user login - continue with OTP
+      console.log('Attempting regular login with:', { email: email.trim() });
 
       const res = await axios.post(`${BACKEND_URL}/auth/login-step1`, {
         email: email.trim(),
